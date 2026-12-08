@@ -7,11 +7,21 @@ use Illuminate\Http\Request;
 
 class LookupController extends Controller
 {
-    public function branches() { return Branch::orderBy('nama_branch')->get(['id', 'nama_branch', 'kota']); }
+    public function branches(Request $request)
+    {
+        return Branch::query()
+            ->when($request->user()->hasRole('administrasi'), fn ($q) => $q->whereKey($request->user()->branch_id))
+            ->orderBy('nama_branch')->get(['id', 'nama_branch', 'kota']);
+    }
 
     public function doctors(Request $request)
     {
         $request->validate(['branch_id' => 'required|integer|exists:branches,id']);
+        abort_unless(
+            ! $request->user()->hasRole('administrasi') || (int) $request->branch_id === (int) $request->user()->branch_id,
+            403,
+            'Petugas hanya dapat melihat dokter dari cabangnya.'
+        );
         return Doctor::with('specialty:id,nama_spesialisasi')->where('branch_id', $request->branch_id)
             ->get(['id', 'nama_dokter', 'specialty_id']);
     }
@@ -19,6 +29,12 @@ class LookupController extends Controller
     public function schedules(Request $request)
     {
         $request->validate(['doctor_id' => 'required|integer|exists:doctors,id']);
+        abort_unless(
+            ! $request->user()->hasRole('administrasi')
+                || Doctor::whereKey($request->doctor_id)->where('branch_id', $request->user()->branch_id)->exists(),
+            403,
+            'Petugas hanya dapat melihat jadwal dokter dari cabangnya.'
+        );
         return Schedule::where('doctor_id', $request->doctor_id)->where('status', 'aktif')
             ->whereDate('tanggal', '>=', today())->orderBy('tanggal')->get()
             ->map(fn ($s) => [

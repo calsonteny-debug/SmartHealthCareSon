@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Branch, Patient, Registration};
+use App\Models\{Branch, Patient, Registration, Schedule};
 use App\Services\RegistrationService;
 use Illuminate\Http\Request;
 
@@ -12,6 +12,7 @@ class RegistrationController extends Controller
         $u = $request->user();
         $registrations = Registration::with(['patient', 'queue', 'schedule.doctor', 'branch', 'payment'])
             ->when($u->hasRole('pasien'), fn ($q) => $q->whereHas('patient', fn ($p) => $p->where('user_id', $u->id)))
+            ->when($u->hasRole('administrasi'), fn ($q) => $q->where('branch_id', $u->branch_id))
             ->latest()->paginate(10);
         return view('registrations.index', compact('registrations'));
     }
@@ -19,7 +20,9 @@ class RegistrationController extends Controller
     public function create(Request $request)
     {
         return view('registrations.create', [
-            'branches' => Branch::orderBy('nama_branch')->get(),
+            'branches' => Branch::query()
+                ->when($request->user()->hasRole('administrasi'), fn ($q) => $q->whereKey($request->user()->branch_id))
+                ->orderBy('nama_branch')->get(),
             'patients' => $request->user()->hasRole('pasien') ? collect() : Patient::orderBy('nama')->get(['id', 'nama', 'no_rm']),
         ]);
     }
@@ -33,7 +36,13 @@ class RegistrationController extends Controller
         ]);
         // Pasien hanya boleh mendaftarkan dirinya sendiri (cegah IDOR).
         $patient = $u->hasRole('pasien') ? $u->patient()->firstOrFail() : Patient::findOrFail($d['patient_id']);
-        $reg = $svc->register($patient, $d['schedule_id']);
+        $schedule = Schedule::findOrFail($d['schedule_id']);
+        abort_unless(
+            ! $u->hasRole('administrasi') || ($u->branch_id !== null && (int) $schedule->branch_id === (int) $u->branch_id),
+            403,
+            'Petugas hanya dapat mendaftarkan pasien ke jadwal cabangnya.'
+        );
+        $reg = $svc->register($patient, $schedule->id);
         $msg = 'Pendaftaran berhasil. Nomor antrean: '.$reg->queue->nomor_antrean;
         // Pasien diarahkan ke halaman "Pendaftaran Berhasil"; staf kembali ke daftar pendaftaran.
         return $u->hasRole('pasien')

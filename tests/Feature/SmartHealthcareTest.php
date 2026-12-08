@@ -72,6 +72,62 @@ class SmartHealthcareTest extends TestCase
         $this->as('petugas')->get('/patients')->assertOk();
     }
 
+    public function test_administration_staff_cannot_register_patients_to_another_branch(): void
+    {
+        $schedule = Schedule::whereHas('branch', fn ($q) => $q->where('kota', 'Sidoarjo'))->firstOrFail();
+        $patient = $this->newPatient('3578010101900091');
+
+        $this->as('petugas')->post('/registrations', [
+            'patient_id' => $patient->id,
+            'schedule_id' => $schedule->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('registrations', [
+            'patient_id' => $patient->id,
+            'schedule_id' => $schedule->id,
+        ]);
+    }
+
+    public function test_administration_staff_cannot_view_or_process_payments_from_another_branch(): void
+    {
+        $schedule = Schedule::whereHas('branch', fn ($q) => $q->where('kota', 'Sidoarjo'))->firstOrFail();
+        $registration = app(RegistrationService::class)->register($this->newPatient('3578010101900092'), $schedule->id);
+
+        $this->as('petugas')->get('/payments')->assertOk()->assertDontSee($registration->queue->nomor_antrean);
+        $this->as('petugas')->post(route('payments.store', $registration), [
+            'metode_bayar' => 'tunai',
+            'jumlah' => 50000,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('payments', ['registration_id' => $registration->id]);
+    }
+
+    public function test_administration_api_cannot_submit_bpjs_claim_for_another_branch(): void
+    {
+        $schedule = Schedule::whereHas('branch', fn ($q) => $q->where('kota', 'Sidoarjo'))->firstOrFail();
+        $registration = app(RegistrationService::class)->register($this->newPatient('3578010101900093'), $schedule->id);
+        $token = $this->token('petugas');
+
+        $this->withToken($token)->postJson("/api/registrations/{$registration->id}/bpjs-claim", [
+            'jumlah' => 50000,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('payments', ['registration_id' => $registration->id]);
+    }
+
+    public function test_administration_api_lookup_is_limited_to_its_branch(): void
+    {
+        $token = $this->token('petugas');
+        $otherDoctor = User::where('username', 'dokter2')->firstOrFail()->doctor;
+
+        $this->withToken($token)->getJson('/api/branches')
+            ->assertOk()->assertJsonCount(1);
+        $this->withToken($token)->getJson('/api/doctors?branch_id='.$otherDoctor->branch_id)
+            ->assertForbidden();
+        $this->withToken($token)->getJson('/api/schedules?doctor_id='.$otherDoctor->id)
+            ->assertForbidden();
+    }
+
     public function test_doctor_queue_page_shows_only_the_doctors_queue(): void
     {
         $doctor1 = User::where('username', 'dokter1')->firstOrFail()->doctor;
