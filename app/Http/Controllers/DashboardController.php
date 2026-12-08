@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\QueueStatus;
-use App\Models\{Branch, Patient, Payment, Queue, Registration};
+use App\Models\{Branch, Medicine, Patient, Payment, Prescription, Queue, Registration};
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -31,6 +31,15 @@ class DashboardController extends Controller
                 ->get()
                 ->sortBy(fn (Queue $queue) => $queue->registration->schedule->jam_mulai.'|'.$queue->nomor_antrean)
                 ->values();
+        } elseif ($user->hasRole('farmasi')) {
+            $branch = fn ($q) => $q->where('branch_id', $user->branch_id);
+            $data['pharmacy'] = [
+                'resep_menunggu' => Prescription::where('status', Prescription::MENUNGGU)
+                    ->whereHas('medicalRecord.registration', $branch)->count(),
+                'diserahkan_hari_ini' => Prescription::where('status', Prescription::DISERAHKAN)->whereDate('diserahkan_at', today())
+                    ->whereHas('medicalRecord.registration', $branch)->count(),
+                'stok_menipis' => Medicine::where('branch_id', $user->branch_id)->where('stok', '<=', AdminController::STOK_MENIPIS)->count(),
+            ];
         } else {
             $data['summary'] = self::summary();
         }

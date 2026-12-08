@@ -34,6 +34,24 @@ class BpjsService
         }
     }
 
+    /** Klaim ulang semua pembayaran yang tertunda karena API BPJS sempat gagal. */
+    public function retryPending(): array
+    {
+        $processed = 0;
+        $success = 0;
+        foreach (Payment::with('registration')->where('status', 'pending_bpjs')->get() as $payment) {
+            if (! $payment->registration) {
+                continue;
+            }
+            $processed++;
+            if ($this->claim($payment->registration, (int) $payment->jumlah)->status === 'lunas') {
+                $success++;
+            }
+        }
+
+        return ['processed' => $processed, 'success' => $success, 'still_pending' => $processed - $success];
+    }
+
     private function save(Registration $reg, int $jumlah, string $status, ?string $ref): Payment
     {
         return Payment::updateOrCreate(

@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\{AuthController, DashboardController, MedicineController, PatientController, PaymentController, QueueController, RecordController, RegistrationController, ScheduleController};
+use App\Http\Controllers\{AdminController, AuthController, DoctorPortalController, PharmacyController, ReportController, DashboardController, MedicineController, PatientController, PaymentController, QueueController, RecordController, RegistrationController, ScheduleController};
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -47,4 +47,29 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/medicines', [MedicineController::class, 'index'])->middleware('role:farmasi,admin')->name('medicines.index');
+
+    // Portal dokter
+    Route::middleware('role:dokter')->group(function () {
+        Route::get('/dokter/jadwal', [DoctorPortalController::class, 'schedule'])->name('doctor.schedule');
+        Route::get('/dokter/pasien', [DoctorPortalController::class, 'patients'])->name('doctor.patients');
+    });
+
+    // Portal farmasi
+    Route::middleware('role:farmasi,admin')->prefix('farmasi')->group(function () {
+        Route::get('/resep', [PharmacyController::class, 'prescriptions'])->name('pharmacy.prescriptions');
+        Route::post('/resep/{prescription}/serahkan', [PharmacyController::class, 'dispense'])->name('pharmacy.dispense');
+        Route::get('/pengeluaran', [PharmacyController::class, 'dispensed'])->name('pharmacy.dispensed');
+    });
+
+    // Admin RS: cabang, jadwal, laporan
+    Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::get('/cabang', [AdminController::class, 'branches'])->name('admin.branches');
+        Route::get('/jadwal', [AdminController::class, 'schedules'])->name('admin.schedules');
+        Route::patch('/jadwal/{schedule}/status', [AdminController::class, 'updateSchedule'])->name('admin.schedules.update');
+        Route::post('/laporan/bpjs-ulang', [ReportController::class, 'retryBpjs'])->name('reports.bpjs.retry');
+    });
+    Route::middleware('role:admin,manajemen')->group(function () {
+        Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/laporan/export', [ReportController::class, 'export'])->name('reports.export');
+    });
 });

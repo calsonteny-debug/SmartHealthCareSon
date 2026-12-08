@@ -74,6 +74,19 @@ Beranda dokter dan halaman `/dokter/antrean` memakai antrean berdasarkan dokter 
 
 Untuk database lokal yang sudah terisi, jalankan `php artisan migrate` lalu `php artisan db:seed --class=QueueDemoSeeder` agar contoh antrean dokter pertama tersedia. Seeder antrean tersebut aman dijalankan ulang dan tidak menghapus data.
 
+## Modul per peran (minggu 5)
+
+| Peran | Halaman |
+| --- | --- |
+| Dokter | `/dokter/antrean`, `/dokter/jadwal` (Jadwal Praktik), `/dokter/pasien` (Daftar Pasien, bisa dicari), `/records` |
+| Farmasi | `/farmasi/resep` (Resep Masuk + tombol Serahkan), `/medicines` (Stok Obat, hanya cabangnya), `/farmasi/pengeluaran` (riwayat penyerahan) |
+| Admin | `/admin/cabang` (Data Cabang), `/admin/jadwal` (ubah status jadwal), `/admin/antrean`, `/laporan` |
+| Manajemen | `/laporan` (filter tanggal & cabang, unduh CSV) |
+
+Banner "API BPJS terganggu" muncul di Beranda admin/manajemen bila ada pembayaran `pending_bpjs`. Klaim ulang bisa lewat tombol di `/laporan` (admin) atau `php artisan bpjs:retry`; penjadwalan otomatis tiap 15 menit memerlukan `php artisan schedule:work` atau cron `* * * * * php artisan schedule:run`.
+
+Setelah menarik perubahan ini jalankan `php artisan migrate` (ada kolom status penyerahan di tabel `prescriptions`).
+
 ## Pengujian
 
 ```powershell

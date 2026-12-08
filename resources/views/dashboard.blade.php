@@ -41,6 +41,12 @@
 </section>
 @else
 @isset($summary)
+@if(($summary['bpjs_pending'] ?? 0) > 0)
+<div class="alert warn" role="alert" id="bpjs-banner">
+  <strong>API BPJS terganggu.</strong> {{ $summary['bpjs_pending'] }} klaim tertunda (pending_bpjs); pelayanan pasien tetap berjalan.
+  @if($user->hasRole('admin','manajemen'))<a href="{{ route('reports.index') }}">Lihat laporan</a>@endif
+</div>
+@endif
 <section class="stats" aria-label="Ringkasan operasional" id="summary" data-endpoint="/api/dashboard/summary">
   <article class="card stat"><span class="stat-ico"><svg class="ico"><use href="#i-users"/></svg></span><div><h3>Pasien</h3><p class="num" data-k="pasien">{{ $summary['pasien'] }}</p></div></article>
   <article class="card stat"><span class="stat-ico"><svg class="ico"><use href="#i-clip"/></svg></span><div><h3>Pendaftaran hari ini</h3><p class="num" data-k="pendaftaran_hari_ini">{{ $summary['pendaftaran_hari_ini'] }}</p></div></article>
@@ -51,6 +57,19 @@
 <section class="card"><h2>Per cabang (hari ini)</h2>
   <ul>@foreach($summary['per_cabang'] as $c)<li>{{ $c['cabang'] }}: <strong>{{ $c['pendaftaran_hari_ini'] }}</strong> pendaftaran</li>@endforeach</ul>
 </section>
+@endisset
+
+@isset($pharmacy)
+<section class="stats" aria-label="Ringkasan farmasi">
+  <article class="card stat"><span class="stat-ico"><svg class="ico"><use href="#i-clip"/></svg></span><div><h3>Resep menunggu</h3><p class="num">{{ $pharmacy['resep_menunggu'] }}</p></div></article>
+  <article class="card stat"><span class="stat-ico"><svg class="ico"><use href="#i-check"/></svg></span><div><h3>Diserahkan hari ini</h3><p class="num">{{ $pharmacy['diserahkan_hari_ini'] }}</p></div></article>
+  <article class="card stat"><span class="stat-ico"><svg class="ico"><use href="#i-pill"/></svg></span><div><h3>Stok menipis</h3><p class="num">{{ $pharmacy['stok_menipis'] }}</p></div></article>
+</section>
+<section class="card"><h2>Menu cepat</h2><div class="quick">
+  <a href="{{ route('pharmacy.prescriptions') }}"><svg class="ico"><use href="#i-clip"/></svg><b>Resep Masuk</b><small>Serahkan obat ke pasien</small></a>
+  <a href="{{ route('medicines.index') }}"><svg class="ico"><use href="#i-pill"/></svg><b>Stok Obat</b><small>Kelola persediaan cabang</small></a>
+  <a href="{{ route('pharmacy.dispensed') }}"><svg class="ico"><use href="#i-check"/></svg><b>Pengeluaran Obat</b><small>Riwayat penyerahan</small></a>
+</div></section>
 @endisset
 
 @isset($queues)

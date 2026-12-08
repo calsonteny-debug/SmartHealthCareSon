@@ -7,6 +7,7 @@
   @auth<meta name="api-token" content="{{ session('api_token') }}">@endauth
   <title>@yield('title', 'Dashboard') · Smart Healthcare</title>
   <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/modules.css') }}">
   <script src="{{ asset('js/app.js') }}" defer></script>
 </head>
 <body>
@@ -30,9 +31,16 @@
     ['patients.index','users','Data Pasien',in_array($r,['administrasi','admin']),'patients.*'],
     ['payments.index','card','Pembayaran',in_array($r,['administrasi','admin']),'payments.*'],
     ['queues.doctor','ticket','Antrean Pasien',$r==='dokter','queues.doctor'],
+    ['doctor.schedule','calendar','Jadwal Praktik',$r==='dokter','doctor.schedule'],
+    ['doctor.patients','users','Daftar Pasien',$r==='dokter','doctor.patients'],
     ['queues.admin','ticket','Manajemen Antrean',$r==='admin','queues.admin'],
+    ['admin.schedules','calendar','Jadwal Dokter',$r==='admin','admin.schedules*'],
+    ['admin.branches','building','Data Cabang',$r==='admin','admin.branches'],
+    ['reports.index','chart','Laporan',in_array($r,['admin','manajemen']),'reports.*'],
     ['records.index','heart','Rekam Medis',$r==='dokter','records.*'],
-    ['medicines.index','pill','Data Obat',in_array($r,['farmasi','admin']),'medicines.*'],
+    ['pharmacy.prescriptions','clip','Resep Masuk',in_array($r,['farmasi','admin']),'pharmacy.prescriptions'],
+    ['medicines.index','pill',$r==='farmasi'?'Stok Obat':'Data Obat',in_array($r,['farmasi','admin']),'medicines.*'],
+    ['pharmacy.dispensed','check','Pengeluaran Obat',in_array($r,['farmasi','admin']),'pharmacy.dispensed'],
   ];
 @endphp
 <div class="shell{{ $r === 'pasien' ? ' theme-light' : '' }}">
