@@ -11,10 +11,9 @@ function toast(msg, ms = 4000) {
   clearTimeout(toast.id); toast.id = setTimeout(() => (t.hidden = true), ms);
 }
 
-/** Pembungkus fetch: Bearer token, timeout 8 dtk, error terstruktur (401/403/422/5xx/jaringan). */
-async function api(path, { method = 'GET', body } = {}) {
+async function apiOnce(path, { method = 'GET', body } = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
     const res = await fetch('/api' + path, {
       method, signal: ctrl.signal,
@@ -30,10 +29,24 @@ async function api(path, { method = 'GET', body } = {}) {
     }
     return data;
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('Server tidak merespons, coba lagi.');
+    if (e.name === 'AbortError') {
+      const error = new Error('Server tidak merespons, coba lagi.');
+      error.isTimeout = true;
+      throw error;
+    }
     if (e instanceof TypeError) throw new Error('Tidak dapat terhubung ke server.');
     throw e;
   } finally { clearTimeout(timer); }
+}
+
+/** timeout 20 dtk + 1x retry untuk GET */
+async function api(path, opts = {}) {
+  try {
+    return await apiOnce(path, opts);
+  } catch (e) {
+    if (e.isTimeout && (!opts.method || opts.method === 'GET')) return apiOnce(path, opts);
+    throw e;
+  }
 }
 
 const fill = (sel, items, label, placeholder) => {
